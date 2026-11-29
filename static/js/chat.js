@@ -12,12 +12,6 @@
   const voiceStatus = document.getElementById("voice-status");
   const csrfMeta = document.querySelector('meta[name="csrf-token"]');
   if (!conversationMeta || !currentUserMeta || !csrfMeta || !messageArea || !form || !input) return;
-  if (!window.xGoSocket) {
-    typingIndicator.textContent = "تعذر تحميل خدمة المحادثة. حدّث الصفحة وحاول مجدداً.";
-    input.disabled = true;
-    form.querySelector("button[type='submit']").disabled = true;
-    return;
-  }
 
   const conversationId = Number(conversationMeta.content);
   const currentUserId = Number(currentUserMeta.content);
@@ -91,33 +85,35 @@
     article.append(body, meta);
     messageArea.append(article);
     scrollToLatest();
-    if (article.classList.contains("message-theirs")) {
+    if (article.classList.contains("message-theirs") && socket?.connected) {
       socket.emit("message:delivered", { message_id: message.id, csrf_token: csrfToken });
     }
   }
 
-  socket.on("connect", scrollToLatest);
-  socket.on("message:new", (message) => {
-    if (Number(message.conversation_id) === conversationId) addMessage(message);
-  });
-  socket.on("message:status", ({ message_id, status }) => {
-    if (status !== "delivered" || !sentMessageIds.has(String(message_id))) return;
-    const item = document.querySelector(`[data-message-id="${message_id}"] .message-status`);
-    if (item) item.textContent = "✓✓";
-  });
-  socket.on("messages:read", ({ conversation_id: id }) => {
-    if (Number(id) !== conversationId) return;
-    messageArea.querySelectorAll(".message-mine .message-status").forEach((item) => {
-      item.textContent = "✓✓";
-      item.classList.add("is-read");
+  if (socket) {
+    socket.on("connect", scrollToLatest);
+    socket.on("message:new", (message) => {
+      if (Number(message.conversation_id) === conversationId) addMessage(message);
     });
-  });
-  socket.on("typing", ({ conversation_id: id, display_name: name }) => {
-    if (Number(id) !== conversationId) return;
-    typingIndicator.textContent = `${name} يكتب الآن…`;
-    window.clearTimeout(typingTimer);
-    typingTimer = window.setTimeout(() => { typingIndicator.textContent = ""; }, 1800);
-  });
+    socket.on("message:status", ({ message_id, status }) => {
+      if (status !== "delivered" || !sentMessageIds.has(String(message_id))) return;
+      const item = document.querySelector(`[data-message-id="${message_id}"] .message-status`);
+      if (item) item.textContent = "✓✓";
+    });
+    socket.on("messages:read", ({ conversation_id: id }) => {
+      if (Number(id) !== conversationId) return;
+      messageArea.querySelectorAll(".message-mine .message-status").forEach((item) => {
+        item.textContent = "✓✓";
+        item.classList.add("is-read");
+      });
+    });
+    socket.on("typing", ({ conversation_id: id, display_name: name }) => {
+      if (Number(id) !== conversationId) return;
+      typingIndicator.textContent = `${name} يكتب الآن…`;
+      window.clearTimeout(typingTimer);
+      typingTimer = window.setTimeout(() => { typingIndicator.textContent = ""; }, 1800);
+    });
+  }
 
   function displaySelectedFile(file) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -181,14 +177,27 @@
   }
 
   function sendMessage(body, mediaId) {
+    const data = {
+      conversation_id: conversationId,
+      body,
+      media_id: mediaId,
+      csrf_token: csrfToken,
+    };
+    if (!socket?.connected) {
+      return fetch("/api/send_message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(data),
+      }).then(async (response) => {
+        const result = await response.json();
+        if (response.ok && result?.ok) return result.message;
+        throw new Error(result?.error || "تعذر إرسال الرسالة.");
+      });
+    }
     return new Promise((resolve, reject) => {
-      socket.emit("message:send", {
-        conversation_id: conversationId,
-        body,
-        media_id: mediaId,
-        csrf_token: csrfToken,
-      }, (result) => {
-        if (result?.ok) resolve();
+      socket.emit("message:send", data, (result) => {
+        if (result?.ok) resolve(result.message);
         else reject(new Error(result?.error || "تعذر إرسال الرسالة."));
       });
     });
@@ -248,7 +257,8 @@
         voiceStatus.textContent = "جارٍ رفع الرسالة الصوتية...";
         try {
           const media = await uploadFile(file);
-          await sendMessage("", media.media_id);
+          const message = await sendMessage("", media.media_id);
+          if (message) addMessage(message);
           voiceStatus.textContent = "تم إرسال الرسالة الصوتية.";
         } catch (error) {
           voiceStatus.textContent = error.message;
@@ -284,12 +294,13 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = input.value.trim();
-    if ((!body && !selectedFile) || !socket.connected) return;
+    if (!body && !selectedFile) return;
     const submit = form.querySelector("button[type='submit']");
     submit.disabled = true;
     try {
       const media = selectedFile ? await uploadFile(selectedFile) : null;
-      await sendMessage(body, media?.media_id);
+      const message = await sendMessage(body, media?.media_id);
+      if (message) addMessage(message);
       input.value = "";
       fileInput.value = "";
       displaySelectedFile(null);
@@ -302,7 +313,7 @@
   });
 
   input.addEventListener("input", () => {
-    if (socket.connected) socket.emit("typing", { conversation_id: conversationId, csrf_token: csrfToken });
+    if (socket?.connected) socket.emit("typing", { conversation_id: conversationId, csrf_token: csrfToken });
   });
 
   scrollToLatest();

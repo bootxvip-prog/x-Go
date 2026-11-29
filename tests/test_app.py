@@ -560,6 +560,61 @@ class ChatWaveTests(unittest.TestCase):
         alice_socket.disconnect()
         bobby_socket.disconnect()
 
+    def test_http_message_fallback_persists_and_broadcasts(self):
+        sender = self.app.test_client()
+        receiver = self.app.test_client()
+        self.register(sender, "alice_1", "Alice")
+        self.register(receiver, "bobby_2", "Bobby")
+        sender_id = self.user_id("alice_1")
+        receiver_id = self.user_id("bobby_2")
+
+        sender.post(
+            f"/friends/request/{receiver_id}",
+            data={"csrf_token": self.csrf_token(sender)},
+        )
+        receiver.get("/friends/requests")
+        receiver.post(
+            f"/friends/respond/{sender_id}",
+            data={"csrf_token": self.csrf_token(receiver), "action": "accept"},
+        )
+        with closing(sqlite3.connect(self.database)) as connection:
+            conversation_id = connection.execute(
+                "SELECT id FROM conversations"
+            ).fetchone()[0]
+
+        receiver_socket = socketio.test_client(
+            self.app,
+            flask_test_client=receiver,
+            auth={"csrfToken": self.csrf_token(receiver)},
+        )
+        response = sender.post(
+            "/api/send_message",
+            json={
+                "conversation_id": conversation_id,
+                "body": "Sent over HTTP",
+                "csrf_token": self.csrf_token(sender),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        result = response.get_json()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["message"]["body"], "Sent over HTTP")
+
+        received = [
+            event for event in receiver_socket.get_received()
+            if event["name"] == "message:new"
+        ]
+        self.assertEqual(received[0]["args"][0]["body"], "Sent over HTTP")
+        with closing(sqlite3.connect(self.database)) as connection:
+            saved_message = connection.execute(
+                "SELECT body FROM messages WHERE id = ?",
+                (result["message"]["id"],),
+            ).fetchone()
+        self.assertEqual(saved_message[0], "Sent over HTTP")
+        chat_page = sender.get(f"/chat/{conversation_id}").get_data(as_text=True)
+        self.assertIn("Sent over HTTP", chat_page)
+        receiver_socket.disconnect()
+
     def test_one_to_one_calls_signal_and_persist_history(self):
         caller = self.app.test_client()
         recipient = self.app.test_client()

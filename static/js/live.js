@@ -8,7 +8,7 @@
   const sound = document.querySelector('meta[name="notification-sound"]')?.content === "1";
   const vibration = document.querySelector('meta[name="notification-vibration"]')?.content === "1";
   const preview = document.querySelector('meta[name="notification-preview"]')?.content === "1";
-  const socket = io({ transports: ["websocket", "polling"], auth: { csrfToken } });
+  const socket = io({ transports: ["polling", "websocket"], auth: { csrfToken } });
   window.xGoSocket = socket;
 
   function notify(title, body, tag) {

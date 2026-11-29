@@ -27,7 +27,7 @@ from flask import (
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from flask_socketio import SocketIO, emit, join_room
+from flask_socketio import SocketIO, join_room
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -232,7 +232,13 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     login_manager.login_view = "login"
     login_manager.login_message = "سجّل الدخول للمتابعة."
     login_manager.login_message_category = "info"
-    socketio.init_app(app, async_mode="threading")
+    socketio.init_app(
+        app,
+        async_mode="threading",
+        cors_allowed_origins="*",
+        ping_timeout=60,
+        ping_interval=25,
+    )
 
     @login_manager.user_loader
     def load_user(user_id: str) -> User | None:
@@ -307,7 +313,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if app.config["FORCE_HTTPS"] and not request.is_secure:
             return redirect(request.url.replace("http://", "https://", 1), code=308)
         if request.method == "POST":
-            submitted = request.form.get("csrf_token", "")
+            data = request.get_json(silent=True) if request.is_json else None
+            json_csrf_token = data.get("csrf_token", "") if isinstance(data, dict) else ""
+            submitted = request.form.get("csrf_token", json_csrf_token)
             expected = session.get("csrf_token", "")
             if not submitted or not expected or not hmac.compare_digest(
                 submitted, expected
@@ -2104,10 +2112,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 )
         db.commit()
 
-    @socketio.on("message:send")
-    @close_socket_db
-    def socket_send_message(data: Any):
-        if not socket_session_is_valid() or not isinstance(data, dict):
+    def create_and_send_message(data: Any) -> dict[str, Any]:
+        if not isinstance(data, dict):
             return {"ok": False, "error": "غير مسموح."}
         if not hmac.compare_digest(
             str(data.get("csrf_token", "")), str(session.get("csrf_token", ""))
@@ -2168,14 +2174,32 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "mime_type": media["mime_type"],
                 "url": url_for("download_media", media_id=media["id"]),
             }
-        emit("message:new", payload, room=f"user:{peer_id}")
-        emit("message:new", payload, room=f"user:{current_user.id}")
+        socketio.emit("message:new", payload, room=f"user:{peer_id}")
+        socketio.emit("message:new", payload, room=f"user:{current_user.id}")
         socketio.emit(
             "notification:new",
             {"kind": "message", "message": preview, "conversation_id": conversation_id},
             room=f"user:{peer_id}",
         )
         return {"ok": True, "message": payload}
+
+    @app.post("/api/send_message")
+    @login_required
+    def send_message_http():
+        data = (
+            request.get_json(silent=True)
+            if request.is_json
+            else request.form.to_dict()
+        )
+        result = create_and_send_message(data)
+        return jsonify(result), 200 if result["ok"] else 400
+
+    @socketio.on("message:send")
+    @close_socket_db
+    def socket_send_message(data: Any):
+        if not socket_session_is_valid():
+            return {"ok": False, "error": "غير مسموح."}
+        return create_and_send_message(data)
 
     @socketio.on("message:delivered")
     @close_socket_db
@@ -2269,4 +2293,9 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    socketio.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)
+    socketio.run(
+        app,
+        host="0.0.0.0",
+        port=5000,
+        allow_unsafe_werkzeug=True,
+    )
