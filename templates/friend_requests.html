@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}طلبات الصداقة · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content">
+    <h1>طلبات الصداقة</h1>
+    <div class="result-list">
+      {% for user in requests_list %}
+        <article class="user-card">
+          <div class="avatar">{{ user.display_name[:1] }}</div>
+          <div class="user-card-copy"><strong>{{ user.display_name }}</strong><span>@{{ user.username }}</span></div>
+          <form method="post" action="{{ url_for('respond_to_friend_request', user_id=user.id) }}" class="inline-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-primary" name="action" value="accept">قبول</button>
+            <button class="button button-outline" name="action" value="reject">رفض</button>
+          </form>
+        </article>
+      {% else %}
+        <p class="empty-list">لا توجد طلبات صداقة جديدة.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}الحالات · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content">
+    <h1>الحالات</h1>
+    <form method="post" class="status-composer">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="status-text">شارك حالة نصية (تختفي بعد 24 ساعة)</label>
+      <textarea id="status-text" name="text" rows="3" maxlength="700" required placeholder="ما الجديد؟"></textarea>
+      <button class="button button-primary" type="submit">نشر الحالة</button>
+    </form>
+    <h2>حالات أصدقائك</h2>
+    <div class="result-list">
+      {% for item in friends_statuses %}
+        <article class="status-card">
+          <div class="avatar">{{ item.display_name[:1] }}</div>
+          <div class="status-copy"><strong>{{ item.display_name }}</strong><small>@{{ item.username }} · {{ item.created_at }}</small><p>{{ item.text }}</p></div>
+          <form method="post" action="{{ url_for('view_status', status_id=item.status_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-outline" type="submit">مشاهدة</button>
+          </form>
+        </article>
+      {% else %}
+        <p class="empty-list">لا توجد حالات من الأصدقاء حالياً.</p>
+      {% endfor %}
+    </div>
+    <h2>حالاتي</h2>
+    <div class="result-list">
+      {% for item in own_statuses %}
+        <article class="status-card">
+          <div class="status-copy"><p>{{ item.text }}</p><small>{{ item.created_at }}</small></div>
+          <a class="button button-outline" href="{{ url_for('status_views', status_id=item.status_id) }}">المشاهدات · {{ item.view_count }}</a>
+          <form method="post" action="{{ url_for('delete_status', status_id=item.status_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button button-outline" type="submit">حذف</button>
+          </form>
+        </article>
+      {% else %}
+        <p class="empty-list">لم تنشر حالة بعد.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

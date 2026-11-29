@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}البحث عن مستخدمين · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content">
+    <h1>ابحث عن أصدقاء</h1>
+    <form class="search-form search-page" method="get">
+      <span aria-hidden="true">⌕</span>
+      <input name="q" value="{{ query }}" placeholder="اسم المستخدم أو الاسم الظاهر" autofocus>
+      <button class="button button-primary" type="submit">بحث</button>
+    </form>
+    <div class="result-list">
+      {% for user in results %}
+        <article class="user-card">
+          {% if user.avatar_path %}<img class="avatar" src="{{ url_for('avatar', user_id=user.id) }}" alt="">{% else %}<div class="avatar">{{ user.display_name[:1] }}</div>{% endif %}
+          <div class="user-card-copy"><strong>{{ user.display_name }}</strong><span>@{{ user.username }}</span>{% if user.about %}<small>{{ user.about }}</small>{% endif %}</div>
+          {% if user.is_friend or user.message_policy == 'everyone' %}
+            <a class="button button-outline" href="{{ url_for('start_conversation', user_id=user.id) }}">مراسلة</a>
+          {% else %}
+          <form method="post" action="{{ url_for('send_friend_request', user_id=user.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="q" value="{{ query }}">
+            <button class="button button-outline" type="submit">إضافة صديق</button>
+          </form>
+          {% endif %}
+        </article>
+      {% else %}
+        <p class="empty-list">{% if query %}لم نعثر على نتائج مطابقة.{% else %}اكتب اسم مستخدم أو اسم عرض للبحث.{% endif %}</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

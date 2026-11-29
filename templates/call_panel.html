@@ -1,0 +1,21 @@
+<section class="call-panel" id="call-panel" aria-live="polite" hidden>
+  <div class="call-status" id="call-status"></div>
+  <a class="call-chat-link" id="call-chat-link" hidden>فتح المحادثة</a>
+  <div class="call-error" id="call-error" role="alert"></div>
+  <div class="call-media" id="call-media" hidden>
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay muted playsinline></video>
+    <audio id="remote-audio" autoplay></audio>
+    <div class="call-timer" id="call-timer"></div>
+  </div>
+  <div class="call-actions">
+    <button class="button button-primary" id="accept-call" type="button" hidden>رد</button>
+    <button class="button button-outline" id="mute-call" type="button" hidden>كتم الصوت</button>
+    <button class="button button-outline" id="camera-call" type="button" hidden>إيقاف الكاميرا</button>
+    <button class="button button-outline" id="flip-camera" type="button" hidden>تبديل الكاميرا</button>
+    <button class="button button-outline" id="share-screen" type="button" hidden>مشاركة الشاشة</button>
+    <button class="button button-outline" id="fullscreen-call" type="button" hidden>ملء الشاشة</button>
+    <button class="button button-danger" id="reject-call" type="button" hidden>رفض</button>
+    <button class="button button-danger" id="end-call" type="button" hidden>إنهاء المكالمة</button>
+  </div>
+</section>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}سجل المكالمات · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a class="button button-outline" href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content">
+    <h1>سجل المكالمات</h1>
+    <div class="call-history">
+      {% for call in history %}
+        <article class="call-history-item">
+          <div class="call-history-icon" aria-hidden="true">{{ '▣' if call.kind == 'video' else '☎' }}</div>
+          <div class="call-history-copy">
+            <strong>{{ call.display_name }}</strong>
+            <span>
+              {% if call.status == 'missed' %}مكالمة فائتة
+              {% elif call.status == 'declined' %}مكالمة مرفوضة
+              {% elif call.status == 'cancelled' %}مكالمة لم يتم الرد عليها
+              {% elif call.status == 'completed' %}{% if call.caller_id == current_user.id %}صادرة{% else %}واردة{% endif %} · {{ call.duration_seconds }} ثانية
+              {% else %}مكالمة لم تكتمل{% endif %}
+              · {{ 'فيديو' if call.kind == 'video' else 'صوتية' }}
+            </span>
+          </div>
+          <time>{{ call.started_at }}</time>
+          <a class="button button-outline" href="{{ url_for('chat', conversation_id=call.conversation_id) }}">محادثة</a>
+        </article>
+      {% else %}
+        <div class="empty-list">لا توجد مكالمات في السجل حتى الآن.</div>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

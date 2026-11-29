@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{ preferences.language if preferences.language is defined else 'ar' }}" dir="{{ 'rtl' if preferences.language != 'en' else 'ltr' }}" data-theme="{{ preferences.theme }}" data-font-size="{{ preferences.font_size }}" data-wallpaper="{{ preferences.wallpaper }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075e54">
+  {% if current_user.is_authenticated %}
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta name="current-user-id" content="{{ current_user.id }}">
+    <meta name="notifications-enabled" content="{{ preferences.notifications_enabled }}">
+    <meta name="desktop-notifications" content="{{ preferences.desktop_notifications }}">
+    <meta name="notification-sound" content="{{ preferences.notification_sound }}">
+    <meta name="notification-vibration" content="{{ preferences.notification_vibration }}">
+    <meta name="notification-preview" content="{{ preferences.notification_preview }}">
+  {% endif %}
+  <title>{% block title %}x Go{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-stack" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+  {% if current_user.is_authenticated %}
+    {% include "call_panel.html" %}
+  {% endif %}
+  {% if current_user.is_authenticated %}
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+    <script src="{{ url_for('static', filename='js/live.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/call.js') }}" defer></script>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

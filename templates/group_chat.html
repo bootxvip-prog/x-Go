@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} · x Go{% endblock %}
+{% block head %}
+  <meta name="group-id" content="{{ group.id }}">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="current-user-id" content="{{ current_user.id }}">
+{% endblock %}
+{% block body %}
+<main class="group-page">
+  <header class="chat-header group-header">
+    <a class="mobile-back" href="{{ url_for('groups') }}" aria-label="قائمة المجموعات">‹</a>
+    <div class="avatar">#</div>
+    <div class="group-title"><strong>{{ group.name }}</strong><div class="muted small">{{ members|length }} أعضاء · {{ group.description }}</div></div>
+    <a class="button button-outline" href="{{ url_for('groups') }}">المجموعات</a>
+  </header>
+  <div class="group-layout">
+    <section class="group-messages">
+      <div class="message-area" id="group-message-area" aria-live="polite">
+        {% for message in messages %}
+          <article class="message {% if message.sender_id == current_user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}">
+            <strong class="group-sender">{{ message.display_name }} <small>@{{ message.username }}</small></strong>
+            {% if message.reply_body %}<div class="reply-preview"><b>{{ message.reply_name }}</b><span>{{ message.reply_body }}</span></div>{% endif %}
+            {% if message.is_pinned %}<div class="pinned-label">رسالة مثبتة</div>{% endif %}
+            <div class="message-body">{{ message.body }}</div>
+            <div class="message-meta"><time>{{ message.created_at[11:16] }}</time>
+              <button type="button" class="text-button reply-action" data-reply-id="{{ message.id }}" data-reply-name="{{ message.display_name }}" data-reply-body="{{ message.body }}">رد</button>
+            </div>
+            {% if group.role in ['owner', 'admin'] or message.sender_id == current_user.id %}
+              <div class="message-actions">
+                <form method="post" action="{{ url_for('moderate_group_message', group_id=group.id, message_id=message.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="text-button" name="action" value="delete">حذف</button>
+                </form>
+                {% if group.role in ['owner', 'admin'] %}
+                  <form method="post" action="{{ url_for('moderate_group_message', group_id=group.id, message_id=message.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="text-button" name="action" value="{% if message.is_pinned %}unpin{% else %}pin{% endif %}">{% if message.is_pinned %}إلغاء التثبيت{% else %}تثبيت{% endif %}</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+      <div class="typing-indicator" id="group-typing"></div>
+      {% if group.is_muted %}
+        <div class="muted-banner">تم كتمك في هذه المجموعة، لا يمكنك إرسال الرسائل.</div>
+      {% else %}
+        <form class="composer" id="group-message-form">
+          <input id="group-reply-id" type="hidden">
+          <input id="group-message-input" placeholder="اكتب رسالة للمجموعة" maxlength="5000" autocomplete="off">
+          <button type="submit" class="send-button" aria-label="إرسال الرسالة">➤</button>
+        </form>
+        <div class="reply-bar" id="reply-bar" hidden></div>
+      {% endif %}
+    </section>
+    <aside class="group-members">
+      <h2>الأعضاء</h2>
+      {% for member in members %}
+        <div class="member-row">
+          <div class="member-avatar">{{ member.display_name[:1] }}</div>
+          <div class="member-info"><strong>{{ member.display_name }}</strong><small>@{{ member.username }}</small></div>
+          <span class="member-role">{{ {'owner':'المالك','admin':'مشرف','member':'عضو'}[member.role] }}</span>
+          {% if group.role in ['owner', 'admin'] and member.id != current_user.id and member.role != 'owner' %}
+            <details class="member-menu"><summary>⋯</summary>
+              <form method="post" action="{{ url_for('group_members', group_id=group.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="user_id" value="{{ member.id }}">
+                <button name="action" value="remove">إزالة</button>
+                {% if member.role == 'member' %}
+                  <button name="action" value="{% if member.is_muted %}unmute{% else %}mute{% endif %}">{% if member.is_muted %}إلغاء الكتم{% else %}كتم{% endif %}</button>
+                  {% if group.role == 'owner' %}<button name="action" value="promote">ترقية لمشرف</button>{% endif %}
+                {% elif group.role == 'owner' %}<button name="action" value="demote">إزالة الإشراف</button>{% endif %}
+              </form>
+            </details>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if group.role in ['owner', 'admin'] and friends %}
+        <form method="post" action="{{ url_for('group_members', group_id=group.id) }}" class="add-member-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="user_id" required aria-label="اختر صديقاً لإضافته">
+            {% for friend in friends %}<option value="{{ friend.id }}">{{ friend.display_name }} (@{{ friend.username }})</option>{% endfor %}
+          </select>
+          <button class="button button-outline" name="action" value="add">إضافة صديق</button>
+        </form>
+      {% endif %}
+      <section class="group-tools">
+        <h3>رابط الدعوة</h3>
+        <div class="invite-copy"><input id="invite-link" value="{{ invite_path }}" readonly><button type="button" id="copy-invite">نسخ</button></div>
+        {% if group.role in ['owner', 'admin'] %}
+          <details class="group-edit">
+            <summary>تعديل المجموعة</summary>
+            <form method="post" action="{{ url_for('edit_group', group_id=group.id) }}" class="form-stack">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label>الاسم<input name="name" value="{{ group.name }}" minlength="2" maxlength="60" required></label>
+              <label>الوصف<textarea name="description" maxlength="500">{{ group.description }}</textarea></label>
+              <button class="button button-outline" type="submit">حفظ</button>
+            </form>
+          </details>
+        {% endif %}
+        {% if group.role == 'owner' %}
+          <form method="post" action="{{ url_for('delete_group', group_id=group.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-danger" type="submit">حذف المجموعة</button>
+          </form>
+        {% else %}
+          <form method="post" action="{{ url_for('leave_group', group_id=group.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline" type="submit">مغادرة المجموعة</button>
+          </form>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/group-chat.js') }}" defer></script>
+{% endblock %}

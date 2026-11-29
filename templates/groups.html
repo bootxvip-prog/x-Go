@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}المجموعات · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <nav class="subpage-links"><a href="{{ url_for('chat') }}">المحادثات</a><a href="{{ url_for('settings') }}">الإعدادات</a></nav>
+  </header>
+  <section class="subpage-content groups-content">
+    <h1>مجموعاتي</h1>
+    <form method="post" class="settings-card form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2>إنشاء مجموعة</h2>
+      <label>اسم المجموعة<input name="name" required minlength="2" maxlength="60"></label>
+      <label>الوصف<textarea name="description" rows="2" maxlength="500"></textarea></label>
+      <fieldset class="friend-picker">
+        <legend>اختر الأصدقاء الذين تريد إضافتهم</legend>
+        {% for friend in friends %}
+          <label class="setting-check"><input type="checkbox" name="members" value="{{ friend.id }}"> {{ friend.display_name }} <small>@{{ friend.username }}</small></label>
+        {% else %}
+          <p class="muted small">أضف أصدقاء أولاً قبل إنشاء مجموعة.</p>
+        {% endfor %}
+      </fieldset>
+      <button class="button button-primary" type="submit">إنشاء المجموعة</button>
+    </form>
+    <h2>المجموعات التي أنت عضو فيها</h2>
+    <div class="result-list">
+      {% for group in groups_list %}
+        <a class="group-card" href="{{ url_for('group_chat', group_id=group.id) }}">
+          <div class="avatar">#</div>
+          <div class="conversation-copy"><strong>{{ group.name }}</strong><span>{{ group.last_message or group.description or 'ابدأ المحادثة الجماعية' }}</span></div>
+          <small>{{ group.role }}</small>
+        </a>
+      {% else %}
+        <p class="empty-list">لم تنضم إلى مجموعة بعد.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

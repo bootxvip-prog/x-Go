@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}تسجيل الدخول · x Go{% endblock %}
+{% block body %}
+<main class="auth-page">
+  <section class="auth-card">
+    <a class="brand brand-large" href="{{ url_for('login') }}"><span class="brand-mark">x</span> Go</a>
+    <p class="muted">محادثاتك، ببساطة وأمان.</p>
+    <h1>مرحباً بعودتك</h1>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>اسم المستخدم
+        <input name="username" autocomplete="username" required autofocus maxlength="24">
+      </label>
+      <label>كلمة المرور
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="button button-primary" type="submit">تسجيل الدخول</button>
+    </form>
+    <p class="auth-switch">ليس لديك حساب؟ <a href="{{ url_for('register') }}">أنشئ حساباً</a></p>
+    <p class="tiny-note">لا نطلب رقم هاتف أو بريداً إلكترونياً.</p>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}الإشعارات · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content">
+    <h1>الإشعارات</h1>
+    <div class="result-list">
+      {% for entry in entries %}
+        <article class="notification-card">
+          <span class="notification-icon" aria-hidden="true">♢</span>
+          <div><strong>{{ entry.message }}</strong><time>{{ entry.created_at }}</time></div>
+        </article>
+      {% else %}
+        <p class="empty-list">لا توجد إشعارات جديدة.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

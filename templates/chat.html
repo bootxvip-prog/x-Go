@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{% if peer %}{{ peer.display_name }} · {% endif %}x Go{% endblock %}
+{% block head %}
+  {% if selected %}
+    <meta name="conversation-id" content="{{ selected.id }}">
+    <meta name="current-user-id" content="{{ current_user.id }}">
+  {% endif %}
+{% endblock %}
+{% block body %}
+<main class="app-shell">
+  <aside class="sidebar">
+    <header class="sidebar-header">
+      <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+      <nav class="icon-nav" aria-label="القائمة">
+        <a class="icon-button" href="{{ url_for('friend_requests') }}" title="طلبات الصداقة">♧{% if pending_count %}<span class="nav-badge">{{ pending_count }}</span>{% endif %}</a>
+        <a class="icon-button" href="{{ url_for('notifications') }}" title="الإشعارات">♢{% if unread_notifications %}<span class="nav-badge">{{ unread_notifications }}</span>{% endif %}</a>
+        <a class="icon-button" href="{{ url_for('call_history') }}" title="سجل المكالمات">☎</a>
+        <a class="icon-button" href="{{ url_for('status') }}" title="الحالات">◉</a>
+        <a class="icon-button" href="{{ url_for('settings') }}" title="الإعدادات">⚙</a>
+        <a class="icon-button" href="{{ url_for('profile') }}" title="ملفي الشخصي">☻</a>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="icon-button" title="تسجيل الخروج" aria-label="تسجيل الخروج">↪</button>
+        </form>
+      </nav>
+    </header>
+    <form class="search-form" id="user-search-form" method="get" action="{{ url_for('search_users') }}" role="search">
+      <span aria-hidden="true">⌕</span>
+      <input name="q" id="user-search-input" placeholder="ابحث عن مستخدم لبدء التواصل" aria-label="البحث عن مستخدم" autocomplete="off">
+    </form>
+    <div class="user-suggestions" id="user-suggestions" role="listbox" aria-label="نتائج البحث" hidden></div>
+    <div class="sidebar-title"><span>المحادثات</span><span class="muted">{{ conversations|length }}</span></div>
+    <div class="conversation-list">
+      {% for item in conversations %}
+        <a class="conversation-item {% if selected and selected.id == item.conversation_id %}active{% endif %}" href="{{ url_for('chat', conversation_id=item.conversation_id) }}">
+          {% if item.avatar_path %}<img class="avatar" src="{{ url_for('avatar', user_id=item.user_id) }}" alt="">{% else %}<div class="avatar">{{ item.display_name[:1] }}</div>{% endif %}
+          <div class="conversation-copy">
+            <div class="conversation-top"><strong>{{ item.display_name }}</strong>{% if item.last_message_at %}<time>{{ item.last_message_at[11:16] }}</time>{% endif %}</div>
+            <div class="conversation-bottom"><span>{{ item.last_message or '@' ~ item.username }}</span>{% if item.unread_count %}<b class="unread-badge">{{ item.unread_count }}</b>{% endif %}</div>
+          </div>
+        </a>
+      {% else %}
+        <div class="empty-list">لا توجد محادثات بعد.<br>ابحث عن مستخدم وأرسل طلب صداقة.</div>
+      {% endfor %}
+    </div>
+    <section class="friend-strip">
+      <div class="sidebar-title"><span>الأصدقاء</span><a href="{{ url_for('groups') }}">المجموعات ←</a></div>
+      {% for friend in friends %}
+        <div class="friend-row" data-presence-user="{{ friend.id }}"><span class="online-dot {% if not friend.is_online %}is-offline{% endif %}"></span><span>{{ friend.display_name }}</span><small>@{{ friend.username }}</small></div>
+      {% else %}
+        <p class="muted small">ستظهر قائمة أصدقائك هنا.</p>
+      {% endfor %}
+    </section>
+  </aside>
+  <section class="chat-panel">
+    {% if selected %}
+      <header class="chat-header">
+        <a class="mobile-back" href="{{ url_for('chat') }}" aria-label="قائمة المحادثات">‹</a>
+        {% if peer.avatar_path %}<img class="avatar" src="{{ url_for('avatar', user_id=peer.id) }}" alt="">{% else %}<div class="avatar">{{ peer.display_name[:1] }}</div>{% endif %}
+        <div><strong>{{ peer.display_name }}</strong><div class="muted small" data-peer-presence="{{ peer.id }}">{% if peer.is_online %}متصل الآن{% elif peer_preferences.last_seen_visibility == 'everyone' or (peer_preferences.last_seen_visibility == 'friends' and peer.id in friends|map(attribute='id')|list) %}{% if peer.last_seen_at %}آخر ظهور {{ peer.last_seen_at }}{% else %}@{{ peer.username }}{% endif %}{% else %}غير متصل{% endif %}</div></div>
+        <div class="call-controls" aria-label="المكالمات">
+          <button class="icon-button" id="start-audio-call" type="button" aria-label="مكالمة صوتية" title="مكالمة صوتية">☎</button>
+          <button class="icon-button" id="start-video-call" type="button" aria-label="مكالمة فيديو" title="مكالمة فيديو">▣</button>
+          <a class="icon-button" href="{{ url_for('call_history') }}" aria-label="سجل المكالمات" title="سجل المكالمات">◷</a>
+        </div>
+        <a class="icon-button profile-link" href="{{ url_for('profile', username=peer.username) }}" title="الملف الشخصي">ⓘ</a>
+      </header>
+      <div class="message-area" id="message-area" aria-live="polite">
+        {% for message in messages %}
+          <article class="message {% if message.sender_id == current_user.id %}message-mine{% else %}message-theirs{% endif %}" data-message-id="{{ message.id }}">
+            {% if message.body %}<div class="message-body">{{ message.body }}</div>{% endif %}
+            {% if message.media_id %}
+              <a class="message-attachment" href="{{ url_for('download_media', media_id=message.media_id) }}" {% if not message.media_mime.startswith('image/') and not message.media_mime.startswith('video/') and not message.media_mime.startswith('audio/') %}download{% endif %}>
+                {% if message.media_mime.startswith('image/') %}<img src="{{ url_for('download_media', media_id=message.media_id) }}" alt="{{ message.media_name }}">
+                {% elif message.media_mime.startswith('video/') %}<video src="{{ url_for('download_media', media_id=message.media_id) }}" controls preload="metadata"></video>
+                {% elif message.media_mime.startswith('audio/') %}<audio src="{{ url_for('download_media', media_id=message.media_id) }}" controls preload="metadata"></audio>
+                {% else %}⬇ {{ message.media_name }}{% endif %}
+              </a>
+            {% endif %}
+            <div class="message-meta"><time>{{ message.created_at[11:16] }}</time>{% if message.sender_id == current_user.id %}<span class="message-status{% if message.read_at %} is-read{% endif %}">{% if message.read_at or message.delivered_at %}✓✓{% else %}✓{% endif %}</span>{% endif %}</div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="typing-indicator" id="typing-indicator" aria-live="polite"></div>
+      <form class="composer" id="message-form">
+        <input type="hidden" name="conversation_id" value="{{ selected.id }}">
+        <button type="button" class="icon-button emoji-button" aria-label="إيموجي" title="قريباً">☺</button>
+        <button type="button" class="icon-button attach-button" id="attach-button" aria-label="إرفاق ملف">＋</button>
+        <input id="file-input" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov,.mp3,.wav,.ogg,.m4a,.pdf,.doc,.docx,.xls,.xlsx,.zip,.txt">
+        <button type="button" class="icon-button voice-button" id="voice-button" aria-label="تسجيل رسالة صوتية" title="تسجيل رسالة صوتية">🎙</button>
+        <input id="message-input" name="body" placeholder="اكتب رسالة" autocomplete="off" maxlength="5000" aria-label="نص الرسالة">
+        <button type="submit" class="send-button" aria-label="إرسال الرسالة">➤</button>
+      </form>
+      <div class="voice-status" id="voice-status" role="status" aria-live="polite"></div>
+      <div class="upload-preview" id="upload-preview" hidden></div>
+    {% else %}
+      <div class="welcome-panel">
+        <div class="welcome-icon">x</div>
+        <h1>مرحباً بك في x Go</h1>
+        <p>مراسلات فورية تربطك بأصدقائك، دون رقم هاتف أو بريد إلكتروني.</p>
+        <a class="button button-primary" href="{{ url_for('search_users') }}">ابحث عن أصدقاء</a>
+        <div class="encryption-note">تُخزَّن الرسائل على الخادم في هذه المرحلة؛ التشفير التام بين الطرفين قيد التطوير.</div>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+  {% if selected %}
+    <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/search.js') }}" defer></script>
+{% endblock %}

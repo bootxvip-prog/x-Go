@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}الإعدادات · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content settings-content">
+    <h1>الإعدادات</h1>
+    <form method="post" enctype="multipart/form-data" class="settings-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <section class="settings-card">
+        <h2>الحساب والملف الشخصي</h2>
+        <div class="settings-profile">
+          {% if user.avatar_path %}
+            <img class="profile-avatar" id="settings-avatar-preview" src="{{ url_for('avatar', user_id=user.id) }}" alt="الصورة الشخصية الحالية">
+          {% else %}
+            <div class="profile-avatar" id="settings-avatar-placeholder" aria-hidden="true">{{ user.display_name[:1] }}</div>
+            <img class="profile-avatar" id="settings-avatar-preview" alt="معاينة الصورة الشخصية" hidden>
+          {% endif %}
+          <div><strong>{{ user.display_name }}</strong><small>@{{ user.username }}</small></div>
+        </div>
+        <label>اسم المستخدم
+          <input name="username" value="{{ user.username }}" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+">
+        </label>
+        <label>اسم العرض
+          <input name="display_name" value="{{ user.display_name }}" required maxlength="50">
+        </label>
+        <label>الصورة الشخصية (JPEG، PNG، WebP — حد 5MB)
+          <input name="avatar" id="settings-avatar-input" type="file" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <label>نبذة عني
+          <textarea name="about" rows="3" maxlength="280">{{ user.about }}</textarea>
+        </label>
+        <label>الحالة
+          <input name="status_text" value="{{ user.status_text }}" maxlength="80">
+        </label>
+      </section>
+
+      <section class="settings-card">
+        <h2>الخصوصية</h2>
+        <label>من يرى ملفي وصورتي
+          <select name="profile_visibility">
+            <option value="everyone" {% if preferences.profile_visibility == 'everyone' %}selected{% endif %}>الجميع</option>
+            <option value="friends" {% if preferences.profile_visibility == 'friends' %}selected{% endif %}>الأصدقاء فقط</option>
+            <option value="nobody" {% if preferences.profile_visibility == 'nobody' %}selected{% endif %}>أنا فقط</option>
+          </select>
+        </label>
+        <label>من يرى آخر ظهور
+          <select name="last_seen_visibility">
+            <option value="everyone" {% if preferences.last_seen_visibility == 'everyone' %}selected{% endif %}>الجميع</option>
+            <option value="friends" {% if preferences.last_seen_visibility == 'friends' %}selected{% endif %}>الأصدقاء فقط</option>
+            <option value="nobody" {% if preferences.last_seen_visibility == 'nobody' %}selected{% endif %}>لا أحد</option>
+          </select>
+        </label>
+        <label>من يرى حالتي
+          <select name="status_audience">
+            <option value="everyone" {% if preferences.status_audience == 'everyone' %}selected{% endif %}>الجميع</option>
+            <option value="friends" {% if preferences.status_audience == 'friends' %}selected{% endif %}>الأصدقاء فقط</option>
+            <option value="nobody" {% if preferences.status_audience == 'nobody' %}selected{% endif %}>لا أحد</option>
+          </select>
+        </label>
+        <label>من يستطيع مراسلتي
+          <select name="message_policy">
+            <option value="friends" {% if preferences.message_policy == 'friends' %}selected{% endif %}>الأصدقاء فقط</option>
+            <option value="everyone" {% if preferences.message_policy == 'everyone' %}selected{% endif %}>الجميع</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="settings-card">
+        <h2>الإشعارات</h2>
+        <label class="setting-check"><input type="checkbox" name="notifications_enabled" {% if preferences.notifications_enabled %}checked{% endif %}> إشعارات الرسائل داخل الموقع</label>
+        <label class="setting-check"><input type="checkbox" name="notification_sound" {% if preferences.notification_sound %}checked{% endif %}> صوت الإشعار</label>
+        <label class="setting-check"><input type="checkbox" name="notification_vibration" {% if preferences.notification_vibration %}checked{% endif %}> الاهتزاز (على الأجهزة المدعومة)</label>
+        <label class="setting-check"><input type="checkbox" name="desktop_notifications" {% if preferences.desktop_notifications %}checked{% endif %}> إشعارات سطح المكتب (يتطلب إذناً من المتصفح)</label>
+        <label class="setting-check"><input type="checkbox" name="notification_preview" {% if preferences.notification_preview %}checked{% endif %}> إظهار معاينة الرسالة</label>
+      </section>
+
+      <section class="settings-card">
+        <h2>المظهر والتخزين</h2>
+        <label>المظهر
+          <select name="theme">
+            <option value="light" {% if preferences.theme == 'light' %}selected{% endif %}>فاتح</option>
+            <option value="dark" {% if preferences.theme == 'dark' %}selected{% endif %}>داكن</option>
+            <option value="system" {% if preferences.theme == 'system' %}selected{% endif %}>حسب الجهاز</option>
+          </select>
+        </label>
+        <label>خلفية المحادثة
+          <select name="wallpaper">
+            <option value="default" {% if preferences.wallpaper == 'default' %}selected{% endif %}>الافتراضية</option>
+            <option value="plain" {% if preferences.wallpaper == 'plain' %}selected{% endif %}>سادة</option>
+            <option value="nature" {% if preferences.wallpaper == 'nature' %}selected{% endif %}>طبيعة</option>
+            <option value="dark" {% if preferences.wallpaper == 'dark' %}selected{% endif %}>داكنة</option>
+          </select>
+        </label>
+        <label>حجم خط الرسائل
+          <select name="font_size">
+            {% for size in [13, 14, 16, 18, 20, 22] %}
+              <option value="{{ size }}" {% if preferences.font_size == size %}selected{% endif %}>{{ size }}px</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>التنزيل التلقائي للوسائط
+          <select name="auto_download">
+            <option value="wifi" {% if preferences.auto_download == 'wifi' %}selected{% endif %}>Wi-Fi فقط</option>
+            <option value="always" {% if preferences.auto_download == 'always' %}selected{% endif %}>دائماً</option>
+            <option value="never" {% if preferences.auto_download == 'never' %}selected{% endif %}>أبداً</option>
+          </select>
+        </label>
+        <p class="muted small">لا توجد وسائط محفوظة حالياً، لذلك لا توجد مساحة تخزين مؤقت لحذفها.</p>
+        <p class="muted small">تغيير اللغة والترجمة الكاملة ستضافان بعد توفير ترجمات فعلية لكل صفحات التطبيق.</p>
+      </section>
+      <button class="button button-primary settings-save" type="submit">حفظ الإعدادات</button>
+    </form>
+
+    <section class="settings-card">
+      <h2>الأمان</h2>
+      <form method="post" action="{{ url_for('change_password') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>كلمة المرور الحالية<input type="password" name="old_password" autocomplete="current-password" required></label>
+        <label>كلمة المرور الجديدة<input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label>
+        <label>تأكيد كلمة المرور الجديدة<input type="password" name="confirm_password" autocomplete="new-password" minlength="12" required></label>
+        <button class="button button-outline" type="submit">تغيير كلمة المرور</button>
+      </form>
+      <form method="post" action="{{ url_for('logout_all_devices') }}" class="danger-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button button-outline" type="submit">تسجيل الخروج من جميع الأجهزة</button>
+      </form>
+      <p class="muted small">التحقق بخطوتين غير مفعّل؛ لن نعرض خياراً وهمياً قبل توفير TOTP والاسترداد الآمن.</p>
+    </section>
+
+    {% if blocked_users %}
+      <section class="settings-card">
+        <h2>المستخدمون المحظورون</h2>
+        {% for blocked in blocked_users %}
+          <div class="blocked-row">
+            <span>{{ blocked.display_name }} <small>@{{ blocked.username }}</small></span>
+            <form method="post" action="{{ url_for('unblock_user', user_id=blocked.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="button button-outline" type="submit">إلغاء الحظر</button>
+            </form>
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    <section class="settings-card danger-card">
+      <h2>حذف الحساب نهائياً</h2>
+      <p>سيُحذف حسابك ومحادثاتك المرتبطة به نهائياً. لا يمكن التراجع عن ذلك.</p>
+      <form method="post" action="{{ url_for('delete_account') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>كلمة المرور<input type="password" name="password" autocomplete="current-password" required></label>
+        <label>اكتب DELETE للتأكيد<input name="confirmation" required pattern="DELETE"></label>
+        <button class="button button-danger" type="submit">حذف الحساب</button>
+      </form>
+    </section>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+{% endblock %}

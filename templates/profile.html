@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}الملف الشخصي · x Go{% endblock %}
+{% block body %}
+<main class="subpage">
+  <header class="subpage-header">
+    <a class="brand" href="{{ url_for('chat') }}"><span class="brand-mark">x</span> Go</a>
+    <a href="{{ url_for('chat') }}">العودة للمحادثات</a>
+  </header>
+  <section class="subpage-content profile-content">
+    {% if user.avatar_path %}<img class="profile-avatar" src="{{ url_for('avatar', user_id=user.id) }}" alt="">{% else %}<div class="profile-avatar">{{ user.display_name[:1] }}</div>{% endif %}
+    <h1>{% if is_self %}ملفي الشخصي{% else %}الملف الشخصي{% endif %}</h1>
+    <p class="muted">@{{ user.username }}</p>
+    {% if user.about %}<p>{{ user.about }}</p>{% endif %}
+    {% if is_self %}
+      <form method="post" class="form-stack profile-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>اسم العرض
+          <input name="display_name" value="{{ user.display_name }}" required maxlength="50">
+        </label>
+        <label>نبذة عني
+          <textarea name="about" rows="4" maxlength="280" placeholder="اكتب شيئاً عنك">{{ user.about }}</textarea>
+        </label>
+        <label>الحالة
+          <input name="status_text" value="{{ user.status_text }}" maxlength="80" placeholder="متاح">
+        </label>
+        <button class="button button-primary" type="submit">حفظ التغييرات</button>
+      </form>
+      {% if blocked_users %}
+        <h2 class="blocked-title">المستخدمون المحظورون</h2>
+        <div class="result-list">
+          {% for blocked in blocked_users %}
+            <article class="user-card">
+              <div class="avatar">{{ blocked.display_name[:1] }}</div>
+              <div class="user-card-copy"><strong>{{ blocked.display_name }}</strong><span>@{{ blocked.username }}</span></div>
+              <form method="post" action="{{ url_for('unblock_user', user_id=blocked.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="button button-outline" type="submit">إلغاء الحظر</button>
+              </form>
+            </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% else %}
+      <form method="post" action="{{ url_for('block_user', user_id=user.id) }}" class="profile-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button button-outline" type="submit">حظر المستخدم</button>
+      </form>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

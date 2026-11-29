@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}إنشاء حساب · x Go{% endblock %}
+{% block body %}
+<main class="auth-page">
+  <section class="auth-card">
+    <a class="brand brand-large" href="{{ url_for('register') }}"><span class="brand-mark">x</span> Go</a>
+    <p class="muted">تواصل مع أصدقائك باسم مستخدم فقط.</p>
+    <h1>إنشاء حساب جديد</h1>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>اسم المستخدم
+        <input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+">
+        <small>3–24 حرفاً إنجليزياً أو رقماً أو _</small>
+      </label>
+      <label>اسم العرض
+        <input name="display_name" autocomplete="name" required maxlength="50">
+      </label>
+      <label>كلمة المرور
+        <input name="password" type="password" autocomplete="new-password" required minlength="12">
+        <small>12 حرفاً على الأقل مع أحرف كبيرة وصغيرة ورقم ورمز</small>
+      </label>
+      <button class="button button-primary" type="submit">إنشاء الحساب</button>
+    </form>
+    <p class="auth-switch">لديك حساب؟ <a href="{{ url_for('login') }}">سجّل الدخول</a></p>
+  </section>
+</main>
+{% endblock %}
