@@ -237,8 +237,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         app,
         async_mode="threading",
         cors_allowed_origins="*",
-        ping_timeout=60,
-        ping_interval=25,
+        ping_timeout=20,
+        ping_interval=5,
     )
 
     @login_manager.user_loader
@@ -344,6 +344,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "connect-src 'self' ws: wss:; object-src 'none'; "
             "base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
         )
+        if request.endpoint == "static":
+            response.headers["Cache-Control"] = "public, max-age=3600"
         if request.is_secure:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
@@ -1200,18 +1202,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         )
         db.commit()
         caller = current_user.display_name
-        create_notification(
-            db,
-            recipient_id,
-            current_user.id,
-            "incoming_call",
-            f"مكالمة {('فيديو' if kind == 'video' else 'صوتية')} واردة من {caller}.",
-        )
-        socketio.emit(
-            "notification:new",
-            {"kind": "incoming_call", "message": f"مكالمة واردة من {caller}."},
-            room=f"user:{recipient_id}",
-        )
         socketio.emit(
             "call:incoming",
             {
@@ -1221,6 +1211,21 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 "caller_id": current_user.id,
                 "caller_name": caller,
             },
+            room=f"user:{recipient_id}",
+        )
+        notification_message = (
+            f"مكالمة {('فيديو' if kind == 'video' else 'صوتية')} واردة من {caller}."
+        )
+        create_notification(
+            db,
+            recipient_id,
+            current_user.id,
+            "incoming_call",
+            notification_message,
+        )
+        socketio.emit(
+            "notification:new",
+            {"kind": "incoming_call", "message": notification_message},
             room=f"user:{recipient_id}",
         )
         return {"ok": True, "call_id": call_id}
@@ -2013,7 +2018,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                        media.mime_type AS media_mime
                 FROM messages m JOIN users u ON u.id = m.sender_id
                 LEFT JOIN media_files media ON media.id = m.media_file_id
-                WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 100
+                WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 50
                 """,
                 (conversation_id,),
             ).fetchall()
@@ -2032,7 +2037,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                    WHERE conversation_id = ? AND sender_id = ? AND read_at IS NULL""",
                 (conversation_id, peer_id),
             )
-            db.commit()
             db.execute(
                 """UPDATE notifications SET read_at = CURRENT_TIMESTAMP
                    WHERE user_id = ? AND kind = 'message' AND read_at IS NULL
@@ -2188,9 +2192,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 return {"ok": False, "error": "المرفق غير موجود أو غير مصرح به."}
         if not body and not media:
             return {"ok": False, "error": "اكتب رسالة أو أرفق ملفاً."}
-        message = record_message(
-            db, conversation_id, current_user.id, body, media_id
-        )
+        message = record_message(db, conversation_id, current_user.id, body, media_id)
         settings_row = get_user_settings(peer_id)
         preview = (
             body or (media["original_name"] if media else "أرسل مرفقاً.")
@@ -2205,6 +2207,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "created_at": message["created_at"],
             "status": "sent",
         }
+        client_message_id = data.get("client_message_id")
+        if isinstance(client_message_id, str) and len(client_message_id) <= 80:
+            payload["client_message_id"] = client_message_id
         if media:
             payload["media"] = {
                 "id": media["id"],

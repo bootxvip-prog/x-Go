@@ -185,36 +185,32 @@
     incoming = false;
     panel.hidden = false;
     elements.status.textContent = "جارٍ الاتصال...";
-    try {
-      await acquireMedia();
-      socket.emit("call:start", { conversation_id: conversationId, kind, csrf_token: csrfToken }, async (result) => {
-        if (!result?.ok) {
-          endLocally(result?.error || "تعذر بدء المكالمة.");
-          return;
+    socket.emit("call:start", { conversation_id: conversationId, kind, csrf_token: csrfToken }, async (result) => {
+      if (!result?.ok) {
+        endLocally(result?.error || "تعذر بدء المكالمة.");
+        return;
+      }
+      callId = result.call_id;
+      showCallControls();
+      ringTimeout = window.setTimeout(() => {
+        if (callId && !answeredAt) {
+          socket.emit("call:missed", { call_id: callId, csrf_token: csrfToken });
+          endLocally("لم يتم الرد على المكالمة.");
         }
-        callId = result.call_id;
-        showCallControls();
-        ringTimeout = window.setTimeout(() => {
-          if (callId && !answeredAt) {
-            socket.emit("call:missed", { call_id: callId, csrf_token: csrfToken });
-            endLocally("لم يتم الرد على المكالمة.");
-          }
-        }, 45000);
-        try {
-          await createPeerConnection();
-          const offer = await peerConnection.createOffer();
-          await peerConnection.setLocalDescription(offer);
-          emitSignal(peerConnection.localDescription.toJSON());
-          elements.status.textContent = "يرن...";
-        } catch (error) {
-          showError(`تعذر بدء المكالمة: ${error.message}`);
-          socket.emit("call:end", { call_id: callId, csrf_token: csrfToken });
-          endLocally();
-        }
-      });
-    } catch (error) {
-      endLocally(error.message);
-    }
+      }, 45000);
+      try {
+        await acquireMedia();
+        await createPeerConnection();
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        emitSignal(peerConnection.localDescription.toJSON());
+        elements.status.textContent = "يرن...";
+      } catch (error) {
+        showError(`تعذر بدء المكالمة: ${error.message}`);
+        socket.emit("call:end", { call_id: callId, csrf_token: csrfToken });
+        endLocally();
+      }
+    });
   }
 
   socket.on("call:incoming", (call) => {

@@ -34,10 +34,20 @@
   }
 
   function addMessage(message) {
-    if (document.querySelector(`[data-message-id="${message.id}"]`)) return;
-    const article = document.createElement("article");
+    const existing = Array.from(messageArea.querySelectorAll(".message")).find((item) =>
+      (message.client_message_id
+        && item.dataset.clientMessageId === message.client_message_id)
+      || item.dataset.messageId === String(message.id));
+    if (existing && existing.dataset.messageId === String(message.id)) return;
+    const article = existing || document.createElement("article");
     article.className = `message ${Number(message.sender_id) === currentUserId ? "message-mine" : "message-theirs"}`;
     article.dataset.messageId = String(message.id);
+    if (message.client_message_id) {
+      article.dataset.clientMessageId = message.client_message_id;
+    } else {
+      delete article.dataset.clientMessageId;
+    }
+    article.replaceChildren();
     const body = document.createElement("div");
     body.className = "message-body";
     body.textContent = message.body;
@@ -83,7 +93,7 @@
       sentMessageIds.add(String(message.id));
     }
     article.append(body, meta);
-    messageArea.append(article);
+    if (!article.isConnected) messageArea.append(article);
     scrollToLatest();
     if (article.classList.contains("message-theirs") && socket?.connected) {
       socket.emit("message:delivered", { message_id: message.id, csrf_token: csrfToken });
@@ -176,11 +186,12 @@
     });
   }
 
-  function sendMessage(body, mediaId) {
+  function sendMessage(body, mediaId, clientMessageId) {
     const data = {
       conversation_id: conversationId,
       body,
       media_id: mediaId,
+      client_message_id: clientMessageId,
       csrf_token: csrfToken,
     };
     if (!socket?.connected) {
@@ -296,15 +307,36 @@
     const body = input.value.trim();
     if (!body && !selectedFile) return;
     const submit = form.querySelector("button[type='submit']");
+    const clientMessageId = globalThis.crypto?.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     submit.disabled = true;
     try {
       const media = selectedFile ? await uploadFile(selectedFile) : null;
-      const message = await sendMessage(body, media?.media_id);
+      addMessage({
+        id: `pending-${clientMessageId}`,
+        client_message_id: clientMessageId,
+        conversation_id: conversationId,
+        sender_id: currentUserId,
+        sender_name: "",
+        body,
+        created_at: new Date().toISOString().slice(0, 19),
+        media: media ? {
+          id: media.media_id,
+          name: media.name,
+          mime_type: media.mime_type,
+          url: media.url,
+        } : null,
+      });
+      const message = await sendMessage(body, media?.media_id, clientMessageId);
       if (message) addMessage(message);
       input.value = "";
       fileInput.value = "";
       displaySelectedFile(null);
     } catch (error) {
+      messageArea.querySelectorAll(".message[data-client-message-id]").forEach((item) => {
+        if (item.dataset.clientMessageId === clientMessageId) item.remove();
+      });
       window.alert(error.message);
     } finally {
       submit.disabled = false;

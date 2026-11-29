@@ -189,6 +189,12 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read
 CREATE INDEX IF NOT EXISTS idx_group_messages ON group_messages(group_id, id);
 CREATE INDEX IF NOT EXISTS idx_group_members_user ON group_members(user_id, group_id);
 CREATE INDEX IF NOT EXISTS idx_calls_people ON calls(caller_id, recipient_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_calls_active_caller
+    ON calls(caller_id, recipient_id) WHERE status IN ('ringing', 'active');
+CREATE INDEX IF NOT EXISTS idx_calls_active_recipient
+    ON calls(recipient_id, caller_id) WHERE status IN ('ringing', 'active');
+CREATE INDEX IF NOT EXISTS idx_socket_connections_user
+    ON socket_connections(user_id);
 """
 
 def connect_db(database: str) -> sqlite3.Connection:
