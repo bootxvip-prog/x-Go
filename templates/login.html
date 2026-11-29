@@ -9,10 +9,12 @@
     <form method="post" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label>اسم المستخدم
-        <input name="username" autocomplete="username" required autofocus maxlength="24">
+        <input type="text" name="username" autocomplete="username" required autofocus maxlength="24" value="{{ username_value }}" aria-describedby="login-username-error">
+        <small class="field-error" id="login-username-error" role="alert" aria-live="polite" {% if not auth_errors.get('username') %}hidden{% endif %}>{{ auth_errors.get('username', '') }}</small>
       </label>
       <label>كلمة المرور
-        <input name="password" type="password" autocomplete="current-password" required>
+        <input type="password" name="password" autocomplete="current-password" required aria-describedby="login-password-error">
+        <small class="field-error" id="login-password-error" role="alert" aria-live="polite" {% if not auth_errors.get('password') %}hidden{% endif %}>{{ auth_errors.get('password', '') }}</small>
       </label>
       <button class="button button-primary" type="submit">تسجيل الدخول</button>
     </form>

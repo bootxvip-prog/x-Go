@@ -69,6 +69,29 @@ class ChatWaveTests(unittest.TestCase):
         self.assertNotEqual(password_hash, PASSWORD)
         self.assertTrue(password_hash.startswith("pbkdf2:sha256:600000$"))
 
+    def test_registration_shows_field_errors_for_invalid_values(self):
+        self.client.get("/register")
+        response = self.client.post(
+            "/register",
+            data={
+                "csrf_token": self.csrf_token(self.client),
+                "username": "bad username",
+                "display_name": "",
+                "password": "short",
+            },
+        )
+        page = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "اسم المستخدم يجب أن يتكون من 3 إلى 24 حرفاً أو رقماً أو _.",
+            page,
+        )
+        self.assertIn("أدخل اسم العرض.", page)
+        self.assertIn(
+            "password must be 12+ chars with uppercase, lowercase, number, symbol",
+            page,
+        )
+
     def test_csrf_is_required_for_state_changes(self):
         response = self.client.post(
             "/register",
@@ -453,7 +476,7 @@ class ChatWaveTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers["Location"])
 
-    def test_login_is_rate_limited_to_five_attempts_per_minute(self):
+    def test_login_allows_fifty_attempts_per_minute(self):
         limited_database = str(Path(self.temp_dir.name) / "limited.sqlite3")
         limited_app = create_app(
             {
@@ -476,9 +499,10 @@ class ChatWaveTests(unittest.TestCase):
                     "password": "WrongPassword",
                 },
             ).status_code
-            for _ in range(6)
+            for _ in range(51)
         ]
-        self.assertEqual(statuses, [200, 200, 200, 200, 200, 429])
+        self.assertEqual(statuses[:50], [200] * 50)
+        self.assertEqual(statuses[50], 429)
 
     def test_private_chat_delivery_and_receipts(self):
         first = self.app.test_client()

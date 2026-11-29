@@ -48,6 +48,9 @@ button { cursor: pointer; }
 .form-stack input, .form-stack textarea { width: 100%; padding: 12px 13px; border: 1px solid #dce2e5; border-radius: 10px; outline: none; background: #fff; color: var(--ink); }
 .form-stack input:focus, .form-stack textarea:focus, .search-form input:focus { border-color: var(--green-bright); box-shadow: 0 0 0 3px #128c7e1b; }
 .form-stack small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.form-stack .field-error { color: var(--danger); font-size: 12px; }
+.auth-spinner { width: 16px; height: 16px; border: 2px solid #ffffff80; border-top-color: #fff; border-radius: 50%; animation: auth-spin .7s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
 .auth-switch { margin: 22px 0 0; text-align: center; font-size: 14px; }
 
 .app-shell { display: grid; width: min(1440px, 100%); height: 100vh; min-height: 560px; grid-template-columns: minmax(310px, 390px) 1fr; margin: auto; overflow: hidden; background: var(--panel); box-shadow: 0 0 35px #15212b12; }
@@ -155,7 +158,10 @@ button { cursor: pointer; }
   .message { max-width: 88%; }
   .composer { min-height: 64px; padding: 9px; }
   .emoji-button { display: none; }
+  .auth-page { min-height: 100svh; place-items: start center; }
   .auth-card { padding: 28px 22px; }
+  .form-stack input { font-size: 16px; }
+  .auth-card .form-stack > .button-primary { position: sticky; bottom: 8px; z-index: 1; }
   .user-card { flex-wrap: wrap; }
   .user-card form { width: 100%; margin-right: 60px; }
   .user-card form .button { width: 100%; }

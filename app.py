@@ -210,6 +210,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         DATABASE=os.environ.get(
             "DATABASE_PATH", str(Path(app.instance_path) / "xgo.sqlite3")
         ),
+        SEND_FILE_MAX_AGE_DEFAULT=60 * 60,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production",
@@ -320,6 +321,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             if not submitted or not expected or not hmac.compare_digest(
                 submitted, expected
             ):
+                if request.path == "/register":
+                    app.logger.warning(
+                        "registration attempt rejected username=%s ip=%s reason=invalid_csrf",
+                        request.form.get("username", "").strip(),
+                        request.remote_addr or "unknown",
+                    )
                 abort(400, description="رمز حماية النموذج غير صالح.")
 
     @app.after_request
@@ -350,53 +357,80 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         )
 
     @app.route("/register", methods=["GET", "POST"])
-    @limiter.limit("5 per minute", methods=["POST"])
+    @limiter.limit("50 per minute", methods=["POST"])
     def register():
         if current_user.is_authenticated:
             return redirect(url_for("chat"))
+        auth_errors: dict[str, str] = {}
+        form_values = {"username": "", "display_name": ""}
         if request.method == "POST":
             username = request.form.get("username", "").strip()
             display_name = request.form.get("display_name", "").strip()
             password = request.form.get("password", "")
+            form_values = {"username": username, "display_name": display_name}
             if not USERNAME_PATTERN.fullmatch(username):
-                flash("اسم المستخدم يجب أن يتكون من 3 إلى 24 حرفاً أو رقماً أو _.", "error")
-            elif not display_name or len(display_name) > 50:
-                flash("أدخل اسم عرض لا يتجاوز 50 حرفاً.", "error")
-            elif (
+                auth_errors["username"] = (
+                    "اسم المستخدم يجب أن يتكون من 3 إلى 24 حرفاً أو رقماً أو _."
+                )
+            if not display_name or len(display_name) > 50:
+                auth_errors["display_name"] = (
+                    "أدخل اسم عرض لا يتجاوز 50 حرفاً."
+                    if display_name
+                    else "أدخل اسم العرض."
+                )
+            if (
                 len(password) < 12
                 or not any(char.islower() for char in password)
                 or not any(char.isupper() for char in password)
                 or not any(char.isdigit() for char in password)
                 or not any(not char.isalnum() for char in password)
             ):
-                flash(
-                    "كلمة المرور يجب أن تكون 12 حرفاً على الأقل وتضم أحرفاً كبيرة وصغيرة ورقماً ورمزاً.",
-                    "error",
+                auth_errors["password"] = (
+                    "password must be 12+ chars with uppercase, lowercase, number, symbol"
                 )
-            elif get_user_by_username(username):
-                flash("اسم المستخدم مستخدم بالفعل.", "error")
-            else:
+            if not auth_errors and get_user_by_username(username):
+                auth_errors["username"] = "اسم المستخدم مستخدم بالفعل."
+            if not auth_errors:
                 try:
                     user = create_user(username, display_name, password)
                 except sqlite3.IntegrityError:
-                    flash("اسم المستخدم مستخدم بالفعل.", "error")
+                    auth_errors["username"] = "اسم المستخدم مستخدم بالفعل."
                 else:
+                    app.logger.info(
+                        "registration attempt username=%s ip=%s reason=none",
+                        username,
+                        request.remote_addr or "unknown",
+                    )
                     session.clear()
                     login_user(user)
                     session["csrf_token"] = secrets.token_urlsafe(32)
                     session["auth_version"] = user.session_version
                     session.permanent = True
                     return redirect(url_for("chat"))
-        return render_template("register.html")
+            reason = ",".join(auth_errors)
+            app.logger.warning(
+                "registration attempt rejected username=%s ip=%s reason=%s",
+                username,
+                request.remote_addr or "unknown",
+                reason,
+            )
+        return render_template(
+            "register.html",
+            auth_errors=auth_errors,
+            form_values=form_values,
+        )
 
     @app.route("/login", methods=["GET", "POST"])
-    @limiter.limit("5 per minute", methods=["POST"])
+    @limiter.limit("50 per minute", methods=["POST"])
     def login():
         if current_user.is_authenticated:
             return redirect(url_for("chat"))
+        auth_errors: dict[str, str] = {}
+        username_value = ""
         if request.method == "POST":
             username = request.form.get("username", "").strip()
             password = request.form.get("password", "")
+            username_value = username
             user = get_user_by_username(username)
             if user and check_password_hash(user.password_hash, password):
                 session.clear()
@@ -405,8 +439,12 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 session["auth_version"] = user.session_version
                 session.permanent = True
                 return redirect(url_for("chat"))
-            flash("اسم المستخدم أو كلمة المرور غير صحيحة.", "error")
-        return render_template("login.html")
+            auth_errors["password"] = "اسم المستخدم أو كلمة المرور غير صحيحة."
+        return render_template(
+            "login.html",
+            auth_errors=auth_errors,
+            username_value=username_value,
+        )
 
     @app.post("/logout")
     @login_required
